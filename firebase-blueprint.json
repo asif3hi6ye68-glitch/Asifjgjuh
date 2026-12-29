@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account and creator channel details",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Unique Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Channel or user display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "avatarUrl": { "type": "string", "description": "Profile picture URL" },
+        "channelHandle": { "type": "string", "description": "Channel handle starting with @" },
+        "bio": { "type": "string", "description": "Channel description or bio" },
+        "subscribersCount": { "type": "integer", "description": "Total subscriber count" },
+        "walletBalance": { "type": "number", "description": "Current creator wallet balance" },
+        "totalEarnings": { "type": "number", "description": "Total accumulated earnings" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via serverTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp via serverTimestamp" }
+      },
+      "required": ["userId", "displayName", "email", "createdAt"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Long-form or Short vertical video item",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Author user ID" },
+        "channelName": { "type": "string", "description": "Creator channel name" },
+        "channelAvatar": { "type": "string", "description": "Creator channel avatar" },
+        "title": { "type": "string", "description": "Video title" },
+        "description": { "type": "string", "description": "Video description" },
+        "videoUrl": { "type": "string", "description": "Source video or YouTube URL" },
+        "youtubeVideoId": { "type": "string", "description": "YouTube 11-char video ID if applicable" },
+        "thumbnailUrl": { "type": "string", "description": "Thumbnail image URL" },
+        "isShort": { "type": "boolean", "description": "True if TikTok/Shorts vertical video format" },
+        "category": { "type": "string", "description": "Category name (Music, Gaming, Shorts, Tech, etc.)" },
+        "viewsCount": { "type": "integer", "description": "Total views counter" },
+        "likesCount": { "type": "integer", "description": "Total likes counter" },
+        "commentsCount": { "type": "integer", "description": "Total comments counter" },
+        "durationSeconds": { "type": "integer", "description": "Duration in seconds" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp" }
+      },
+      "required": ["userId", "channelName", "title", "videoUrl", "isShort", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "User comment on a video",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "description": "Parent video ID" },
+        "userId": { "type": "string", "description": "Commenter UID" },
+        "userName": { "type": "string", "description": "Commenter name" },
+        "userAvatar": { "type": "string", "description": "Commenter avatar URL" },
+        "text": { "type": "string", "description": "Comment content" },
+        "likesCount": { "type": "integer", "description": "Likes on comment" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["videoId", "userId", "userName", "text", "createdAt"]
+    },
+    "UserLike": {
+      "title": "UserLike",
+      "description": "Record of a video liked by user to power the liked videos feed",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "description": "Referenced video ID" },
+        "userId": { "type": "string", "description": "User who liked the video" },
+        "videoTitle": { "type": "string", "description": "Snapshot of video title" },
+        "thumbnailUrl": { "type": "string", "description": "Snapshot of video thumbnail" },
+        "channelName": { "type": "string", "description": "Snapshot of channel name" },
+        "isShort": { "type": "boolean", "description": "Whether video is short" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when liked" }
+      },
+      "required": ["videoId", "userId", "videoTitle", "createdAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Record of a user subscribed to a channel",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string", "description": "Creator user ID subscribed to" },
+        "channelName": { "type": "string", "description": "Creator channel name" },
+        "channelAvatar": { "type": "string", "description": "Creator avatar" },
+        "userId": { "type": "string", "description": "Subscribing user ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Subscription timestamp" }
+      },
+      "required": ["channelId", "channelName", "userId", "createdAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Creator wallet revenue or payout transaction",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Creator user ID" },
+        "type": { "type": "string", "description": "Transaction type: ad_revenue, super_chat, payout" },
+        "amount": { "type": "number", "description": "Transaction monetary amount in Rupees / USD" },
+        "status": { "type": "string", "description": "completed, pending" },
+        "note": { "type": "string", "description": "Description of transaction" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Transaction timestamp" }
+      },
+      "required": ["userId", "type", "amount", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles and creator channel info"
+    },
+    "/videos/{videoId}": {
+      "schema": "Video",
+      "description": "Public video documents (long-form & shorts)"
+    },
+    "/videos/{videoId}/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Comments attached to a specific video"
+    },
+    "/users/{userId}/likes/{videoId}": {
+      "schema": "UserLike",
+      "description": "User's liked videos collection"
+    },
+    "/users/{userId}/subscriptions/{channelId}": {
+      "schema": "Subscription",
+      "description": "Channels subscribed to by this user"
+    },
+    "/users/{userId}/wallet_transactions/{txId}": {
+      "schema": "WalletTransaction",
+      "description": "Earnings and payout transaction records"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "VidTube",
+  "description": "YouTube-style video sharing platform with Shorts vertical feed, link player, creator studio, wallet, and channel profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,192 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 200 &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 1000)) &&
+             (!('channelHandle' in data) || (data.channelHandle is string && data.channelHandle.size() <= 60)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+             (!('subscribersCount' in data) || data.subscribersCount is int) &&
+             (!('walletBalance' in data) || (data.walletBalance is number)) &&
+             (!('totalEarnings' in data) || (data.totalEarnings is number)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidVideo(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.channelName is string && data.channelName.size() > 0 && data.channelName.size() <= 100 &&
+             (!('channelAvatar' in data) || (data.channelAvatar is string && data.channelAvatar.size() <= 1000)) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 5000)) &&
+             data.videoUrl is string && data.videoUrl.size() > 0 && data.videoUrl.size() <= 2000 &&
+             (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 64)) &&
+             (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 2000)) &&
+             data.isShort is bool &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 50)) &&
+             (!('viewsCount' in data) || data.viewsCount is int) &&
+             (!('likesCount' in data) || data.likesCount is int) &&
+             (!('commentsCount' in data) || data.commentsCount is int) &&
+             (!('durationSeconds' in data) || data.durationSeconds is int) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidComment(data) {
+      return data.videoId is string && data.videoId.size() <= 128 &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() > 0 && data.userName.size() <= 100 &&
+             (!('userAvatar' in data) || (data.userAvatar is string && data.userAvatar.size() <= 1000)) &&
+             data.text is string && data.text.size() > 0 && data.text.size() <= 2000 &&
+             (!('likesCount' in data) || data.likesCount is int);
+    }
+
+    function isValidUserLike(data) {
+      return data.videoId is string && data.videoId.size() <= 128 &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.videoTitle is string && data.videoTitle.size() <= 200 &&
+             (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 2000)) &&
+             (!('channelName' in data) || (data.channelName is string && data.channelName.size() <= 100)) &&
+             (!('isShort' in data) || data.isShort is bool);
+    }
+
+    function isValidSubscription(data) {
+      return data.channelId is string && data.channelId.size() <= 128 &&
+             data.channelName is string && data.channelName.size() <= 100 &&
+             (!('channelAvatar' in data) || (data.channelAvatar is string && data.channelAvatar.size() <= 1000)) &&
+             data.userId is string && data.userId.size() <= 128;
+    }
+
+    function isValidWalletTransaction(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.type is string && data.type.size() <= 50 &&
+             data.amount is number &&
+             data.status is string && data.status.size() <= 50 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500));
+    }
+
+    // --- Users Collection ---
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'channelHandle', 'bio', 'subscribersCount', 'walletBalance', 'totalEarnings', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Subcollection: Likes
+      match /likes/{videoId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().videoId == videoId &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidUserLike(incoming());
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+
+      // Subcollection: Subscriptions
+      match /subscriptions/{channelId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().channelId == channelId &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidSubscription(incoming());
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+
+      // Subcollection: Wallet Transactions
+      match /wallet_transactions/{txId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidWalletTransaction(incoming());
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Videos Collection ---
+    match /videos/{videoId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'channelName', 'title', 'videoUrl', 'isShort', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidVideo(incoming());
+
+      allow update: if isSignedIn() &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidVideo(incoming()) && (
+                         (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'thumbnailUrl', 'category', 'updatedAt'])) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'likesCount', 'commentsCount', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+
+      // Subcollection: Comments
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+
+        allow create: if isSignedIn() &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().videoId == videoId &&
+                         incoming().keys().hasAll(['videoId', 'userId', 'userName', 'text', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidComment(incoming());
+
+        allow update: if isSignedIn() &&
+                         incoming().userId == existing().userId &&
+                         incoming().videoId == existing().videoId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidComment(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']);
+
+        allow delete: if isSignedIn() && (
+          existing().userId == request.auth.uid ||
+          get(/databases/$(database)/documents/videos/$(videoId)).data.userId == request.auth.uid
+        );
+      }
+    }
+  }
+}
